@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>UW Quarter GPA Calculator</title>
+<style>
+  :root {
+    font: 16px/1.5 system-ui, sans-serif;
+    color: #211a2c;
+    background: #f7f6f9;
+    --purple: #4b2e83;
+    --dark-purple: #30194f;
+    --muted: #625b6d;
+    --line: #e7e1ed;
+    --light-purple: #f2edf9;
+    --white: #fff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  button, input, select { font: inherit; }
+  button { cursor: pointer; }
+  button, input, select, a { -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 3px solid #8752cf; outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  .wrap { width: min(1120px, calc(100% - 64px)); margin: auto; }
+  .masthead { background: var(--dark-purple); color: var(--white); border-bottom: 3px solid #c9af76; }
+  .brand { display: flex; align-items: center; gap: 13px; min-height: 64px; font-size: .88rem; font-weight: 650; }
+  .brand-mark { font: 700 1.42rem/1 Georgia, serif; color: #f5e1b3; border-right: 1px solid #735c91; padding-right: 13px; }
+  main { padding-block: 46px 42px; }
+  h1, h2, p { margin: 0; }
+  h1 { font: 600 clamp(2.45rem, 6vw, 4.1rem)/1.02 Georgia, serif; letter-spacing: -.055em; color: var(--dark-purple); }
+  .intro p { color: var(--muted); margin-top: 12px; }
+  .overview { margin-top: 28px; padding: 23px 28px; display: grid; grid-template-columns: 1.25fr 1fr 1fr; border-radius: 19px; background: var(--dark-purple); color: var(--white); }
+  .metric { padding-inline: 24px; border-left: 1px solid #6e5788; }
+  .metric:first-child { border-left: 0; padding-left: 0; }
+  .metric:last-child { padding-right: 0; }
+  .metric dt { color: #e7dbf3; font-size: .86rem; font-weight: 620; }
+  .metric dd { margin: 3px 0 0; font-size: clamp(1.6rem, 4vw, 2.6rem); font-variant-numeric: tabular-nums; font-weight: 650; line-height: 1.14; letter-spacing: -.045em; }
+  .metric:first-child dd { color: #f6dca1; }
+  .workspace { margin-top: 26px; display: grid; grid-template-columns: 245px minmax(0, 1fr); gap: 22px; align-items: start; }
+  .panel { background: var(--white); border: 1px solid var(--line); border-radius: 16px; }
+  .quarters { padding: 18px; }
+  .panel h2 { color: var(--dark-purple); font-size: 1.16rem; letter-spacing: -.025em; }
+  .quarter-list { list-style: none; margin: 13px 0; padding: 0; display: grid; gap: 6px; }
+  .quarter-tab { width: 100%; min-height: 46px; padding: 9px 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; border: 1px solid transparent; border-radius: 9px; color: var(--muted); background: var(--white); font-size: .88rem; }
+  .quarter-tab:hover { background: #f8f5fb; }
+  .quarter-tab[aria-current=true] { background: var(--light-purple); border-color: #dfd3ee; color: var(--purple); font-weight: 700; }
+  .quarter-name { min-width: 0; overflow-wrap: anywhere; }
+  .quarter-score { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .btn { border: 1px solid #dcd2e8; color: var(--purple); background: var(--white); border-radius: 8px; min-height: 41px; padding: 7px 12px; font-size: .86rem; font-weight: 680; }
+  .btn:hover { background: var(--light-purple); }
+  .primary { background: var(--purple); border-color: var(--purple); color: var(--white); }
+  .primary:hover { background: var(--dark-purple); }
+  .add-quarter { width: 100%; }
+  .quarter-panel { padding: 22px 24px 20px; min-width: 0; }
+  .quarter-head { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+  .quarter-head h2 { font-size: 1.45rem; }
+  .quarter-head p, .hint, footer { color: var(--muted); font-size: .84rem; }
+  .quarter-head p { margin-top: 4px; }
+  .course-list { margin-top: 21px; }
+  .course-grid { display: grid; grid-template-columns: minmax(0, 1fr) 90px 90px 78px 35px; gap: 11px; align-items: center; }
+  .column-head { color: var(--muted); font-size: .76rem; font-weight: 680; padding: 0 0 7px; }
+  .course-row { border-top: 1px solid var(--line); padding: 10px 0; }
+  .field { min-width: 0; }
+  .field > label { display: none; }
+  .field input, dialog input, dialog select { width: 100%; min-width: 0; height: 42px; border: 1px solid #dcd5e4; background: #fdfcfe; padding: 8px 10px; border-radius: 8px; color: #261d32; }
+  .field input { font-size: .88rem; }
+  .field input::placeholder { color: #777080; opacity: 1; }
+  input[aria-invalid=true] { border-color: #aa324a; background: #fff8fa; }
+  .points-label { display: none; }
+  .points { font-size: .9rem; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .remove { border: 0; background: transparent; color: #695c76; min-height: 42px; border-radius: 8px; font-size: 1.3rem; line-height: 1; padding: 0; }
+  .remove:hover { background: var(--light-purple); color: var(--purple); }
+  .row-message { grid-column: 1 / -1; color: #922238; font-size: .8rem; }
+  .course-actions { border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 9px 14px; padding-top: 13px; }
+  .quarter-summary { margin-top: 17px; border-radius: 10px; padding: 11px 13px; background: var(--light-purple); color: var(--dark-purple); display: flex; flex-wrap: wrap; gap: 3px 20px; align-items: baseline; font-size: .83rem; }
+  .quarter-summary strong { font-size: 1.13rem; font-variant-numeric: tabular-nums; }
+  footer { margin-top: 19px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 15px; }
+  a { color: var(--purple); text-underline-offset: .18em; }
+  dialog { width: min(430px, calc(100% - 30px)); border: 1px solid var(--line); border-radius: 15px; padding: 24px; color: inherit; box-shadow: 0 20px 60px #21133833; }
+  dialog::backdrop { background: #21133880; }
+  dialog h2 { font-size: 1.35rem; color: var(--dark-purple); }
+  .dialog-fields { margin-top: 14px; display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; }
+  .dialog-fields label { display: grid; gap: 4px; font-size: .86rem; }
+  .dialog-actions { margin-top: 17px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: end; }
+  .danger { margin-right: auto; color: #922238; }
+  .dialog-error { margin-top: 8px; color: #922238; font-size: .84rem; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  @media (max-width: 840px) {
+    .workspace { grid-template-columns: 185px minmax(0, 1fr); gap: 14px; }
+    .quarter-panel { padding-inline: 16px; }
+    .course-grid { grid-template-columns: minmax(0, 1fr) 66px 67px 60px 30px; gap: 8px; }
+  }
+  @media (max-width: 675px) {
+    .wrap { width: calc(100% - 32px); }
+    main { padding-top: 31px; }
+    .overview { padding: 17px 13px; margin-top: 22px; }
+    .metric { padding-inline: 9px; }
+    .metric dt { font-size: .73rem; }
+    .workspace { grid-template-columns: 1fr; margin-top: 16px; }
+    .quarters { padding: 12px 14px; }
+    .quarter-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .quarter-tab { min-height: 40px; gap: 9px; }
+    .add-quarter { width: auto; }
+  }
+  @media (max-width: 440px) {
+    .column-head { display: none; }
+    .course-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) 35px; }
+    .course-row .course-name { grid-column: 1 / -2; }
+    .course-row .remove { grid-column: 4; grid-row: 1; align-self: end; }
+    .field > label, .points-label { display: block; margin-bottom: 2px; font-size: .75rem; font-weight: 630; color: var(--muted); }
+    .points { align-self: start; }
+    .points output { display: inline-block; padding-top: 9px; }
+  }
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap brand"><span class="brand-mark" aria-hidden="true">UW</span> University of Washington</div>
+</header>
+<main class="wrap">
+  <div class="intro">
+    <h1>Quarter GPA Calculator</h1>
+    <p>Enter your numeric grades and course credits to calculate quarterly and cumulative GPA.</p>
+  </div>
+
+  <dl class="overview" aria-label="Cumulative summary">
+    <div class="metric"><dt>Cumulative GPA</dt><dd id="cum-gpa">—</dd></div>
+    <div class="metric"><dt>Graded credits</dt><dd id="cum-credits">0</dd></div>
+    <div class="metric"><dt>Grade points</dt><dd id="cum-points">0</dd></div>
+  </dl>
+
+  <div class="workspace">
+    <nav class="panel quarters" aria-labelledby="quarters-title">
+      <h2 id="quarters-title">Quarters</h2>
+      <ul class="quarter-list" id="quarter-list"></ul>
+      <button class="btn add-quarter" id="add-quarter" type="button">+ Add quarter</button>
+    </nav>
+
+    <section class="panel quarter-panel" aria-labelledby="quarter-title">
+      <div class="quarter-head">
+        <div>
+          <h2 id="quarter-title"></h2>
+          <p id="grade-help">Grades run from 0.7 to 4.0 in 0.1 steps, plus 0.0 for a failing grade.</p>
+        </div>
+        <button class="btn" type="button" id="edit-quarter">Edit quarter</button>
+      </div>
+      <div class="course-list">
+        <div class="course-grid column-head" aria-hidden="true">
+          <span>Course (optional)</span><span>Credits</span><span>Grade</span><span>Points</span>
+        </div>
+        <div id="rows"></div>
+        <div class="course-actions">
+          <button class="btn primary" id="add-course" type="button">+ Add course</button>
+          <p class="hint">Use any positive credit value. Only rows with credits and a numeric grade count.</p>
+        </div>
+      </div>
+      <div class="quarter-summary">
+        <span>Quarter GPA <strong id="q-gpa">—</strong></span>
+        <span><strong id="q-credits">0</strong> graded credits</span>
+        <span><strong id="q-points">0</strong> grade points</span>
+      </div>
+      <p id="live-summary" class="sr-only" role="status"></p>
+    </section>
+  </div>
+
+  <footer>
+    <span id="storage-status">Entries are saved in this browser.</span>
+    <a href="https://www.washington.edu/students/gencat/front/Grading_Sys.html#GPA">UW Registrar grading policy</a>
+  </footer>
+</main>
+
+<template id="course-template">
+  <div class="course-grid course-row">
+    <div class="field course-name"><label>Course (optional)</label><input data-field="name" type="text" maxlength="90"></div>
+    <div class="field"><label>Credits</label><input data-field="credits" type="text" inputmode="decimal" placeholder="5"></div>
+    <div class="field"><label>Grade</label><input data-field="grade" type="text" inputmode="decimal" placeholder="3.7"></div>
+    <div class="points"><span class="points-label">Grade points</span><output>—</output></div>
+    <button class="remove" type="button">×</button>
+    <span class="row-message" hidden></span>
+  </div>
+</template>
+
+<dialog id="quarter-dialog" aria-labelledby="dialog-title">
+  <form id="quarter-form">
+    <h2 id="dialog-title">Add quarter</h2>
+    <div class="dialog-fields">
+      <label>Season
+        <select id="season" required>
+          <option>Autumn</option><option>Winter</option><option>Spring</option><option>Summer</option>
+        </select>
+      </label>
+      <label>Year <input id="year" type="number" min="1900" max="9999" step="1" required></label>
+    </div>
+    <p id="dialog-error" class="dialog-error" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button class="btn danger" type="button" id="remove-quarter">Delete quarter</button>
+      <button class="btn" type="button" id="cancel-quarter">Cancel</button>
+      <button class="btn primary" type="submit">Save quarter</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+  const byId = id => document.getElementById(id);
+  const storageKey = "uw-quarter-gpa-v1";
+  const seasons = ["Winter", "Spring", "Summer", "Autumn"];
+  const quarterList = byId("quarter-list");
+  const rows = byId("rows");
+  const dialog = byId("quarter-dialog");
+  const seasonInput = byId("season");
+  const yearInput = byId("year");
+  const decimal = /^(?:\d+(?:\.\d*)?|\.\d+)$/;
+  const courseExamples = ["e.g. ENGL 131", "e.g. MATH 124", "e.g. CSE 121"];
+  const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 });
+  const gpaFormat = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  let editing = false;
+  let announceTimer;
+
+  function currentQuarter() {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      month: "numeric", year: "numeric", timeZone: "America/Los_Angeles"
+    }).formatToParts(new Date());
+    const month = Number(parts.find(part => part.type === "month").value);
+    const year = Number(parts.find(part => part.type === "year").value);
+    return { season: seasons[Math.floor((month - 1) / 3)], year };
+  }
+
+  function newCourse() {
+    return { name: "", credits: "", grade: "" };
+  }
+
+  function newQuarter(season, year, rowCount = 3) {
+    return { season, year, courses: Array.from({ length: rowCount }, newCourse) };
+  }
+
+  function readState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      if (saved && Array.isArray(saved.quarters) && saved.quarters.length) return saved;
+    } catch {
+      byId("storage-status").textContent = "Entries are available for this session.";
+    }
+    const { season, year } = currentQuarter();
+    return { quarters: [newQuarter(season, year)], active: 0 };
+  }
+
+  const state = readState();
+  const selected = () => state.quarters[state.active];
+  const quarterName = quarter => quarter.season + " " + quarter.year;
+
+  function saveState() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(state));
+    } catch {
+      byId("storage-status").textContent = "Entries are available for this session.";
+    }
+  }
+
+  function courseValues(course) {
+    const creditsText = course.credits.trim();
+    const gradeText = course.grade.trim();
+    const credits = Number(creditsText);
+    const grade = Number(gradeText);
+    const tenths = Math.round(grade * 10);
+    const validCredits = decimal.test(creditsText) && Number.isFinite(credits) && credits > 0;
+    const validGrade = decimal.test(gradeText) && (tenths === 0 || (tenths >= 7 && tenths <= 40)) && grade === tenths / 10;
+    return {
+      valid: validCredits && validGrade,
+      creditError: Boolean(creditsText) && !validCredits,
+      gradeError: Boolean(gradeText) && !validGrade,
+      credits,
+      points: credits * tenths / 10
+    };
+  }
+
+  function totals(courses) {
+    let credits = 0;
+    let points = 0;
+    for (const course of courses) {
+      const value = courseValues(course);
+      if (!value.valid) continue;
+      credits += value.credits;
+      points += value.points;
+    }
+    return { credits, points };
+  }
+
+  function gpa({ credits, points }) {
+    return credits ? gpaFormat.format(points / credits) : "—";
+  }
+
+  function updateTotals() {
+    const overall = { credits: 0, points: 0 };
+    state.quarters.forEach((quarter, index) => {
+      const result = totals(quarter.courses);
+      overall.credits += result.credits;
+      overall.points += result.points;
+      quarterList.children[index].querySelector(".quarter-score").textContent = gpa(result);
+      if (index === state.active) writeTotals("q", result);
+    });
+    writeTotals("cum", overall);
+    clearTimeout(announceTimer);
+    announceTimer = setTimeout(() => {
+      const current = totals(selected().courses);
+      const currentGpa = current.credits ? gpa(current) : "unavailable";
+      const overallGpa = overall.credits ? gpa(overall) : "unavailable";
+      byId("live-summary").textContent = "Quarter GPA " + currentGpa + ". Cumulative GPA " + overallGpa + ".";
+    }, 450);
+  }
+
+  function writeTotals(prefix, result) {
+    byId(prefix + "-gpa").textContent = gpa(result);
+    byId(prefix + "-credits").textContent = numberFormat.format(result.credits);
+    byId(prefix + "-points").textContent = numberFormat.format(result.points);
+  }
+
+  function updateCourseRow(row, course) {
+    const value = courseValues(course);
+    const messages = [];
+    if (value.creditError) messages.push("Enter credits greater than zero.");
+    if (value.gradeError) messages.push("Enter 0.0 or a grade from 0.7 to 4.0 in 0.1 steps.");
+    row.querySelector("output").textContent = value.valid ? numberFormat.format(value.points) : "—";
+    row.querySelector('[data-field="credits"]').setAttribute("aria-invalid", value.creditError);
+    row.querySelector('[data-field="grade"]').setAttribute("aria-invalid", value.gradeError);
+    const message = row.querySelector(".row-message");
+    message.textContent = messages.join(" ");
+    message.hidden = !messages.length;
+  }
+
+  function renderCourses() {
+    rows.replaceChildren();
+    selected().courses.forEach((course, index) => {
+      const row = byId("course-template").content.firstElementChild.cloneNode(true);
+      const message = row.querySelector(".row-message");
+      message.id = "course-message-" + index;
+      const remove = row.querySelector(".remove");
+      remove.setAttribute("aria-label", "Remove course " + (index + 1));
+      remove.addEventListener("click", () => {
+        selected().courses.splice(index, 1);
+        renderCourses();
+        saveState();
+        updateTotals();
+        const nextRow = rows.children[Math.min(index, rows.children.length - 1)];
+        (nextRow?.querySelector(".remove") ?? byId("add-course")).focus();
+      });
+
+      row.querySelectorAll("input").forEach(input => {
+        const field = input.dataset.field;
+        input.id = "course-" + index + "-" + field;
+        const label = input.previousElementSibling;
+        label.htmlFor = input.id;
+        input.setAttribute("aria-label", label.textContent + " for course " + (index + 1));
+        input.value = course[field];
+        if (field === "name") input.placeholder = courseExamples[index] ?? "Course name";
+        if (field !== "name") input.setAttribute("aria-describedby", message.id);
+        input.addEventListener("input", () => {
+          course[field] = input.value;
+          saveState();
+          if (field !== "name") {
+            updateCourseRow(row, course);
+            updateTotals();
+          }
+        });
+        if (field === "grade") {
+          input.addEventListener("blur", () => {
+            if (course.grade.trim() && !courseValues(course).gradeError) {
+              course.grade = Number(course.grade).toFixed(1);
+              input.value = course.grade;
+              saveState();
+            }
+          });
+        }
+      });
+      rows.append(row);
+      updateCourseRow(row, course);
+    });
+  }
+
+  function render() {
+    quarterList.replaceChildren();
+    state.quarters.forEach((quarter, index) => {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.className = "quarter-tab";
+      button.type = "button";
+      if (index === state.active) button.setAttribute("aria-current", "true");
+      const name = document.createElement("span");
+      name.className = "quarter-name";
+      name.textContent = quarterName(quarter);
+      const score = document.createElement("span");
+      score.className = "quarter-score";
+      score.setAttribute("aria-hidden", "true");
+      button.append(name, score);
+      button.addEventListener("click", () => {
+        state.active = index;
+        render();
+        saveState();
+        quarterList.children[index].firstElementChild.focus();
+      });
+      item.append(button);
+      quarterList.append(item);
+    });
+    byId("quarter-title").textContent = quarterName(selected());
+    renderCourses();
+    updateTotals();
+  }
+
+  function nextQuarter() {
+    let { season, year } = selected();
+    do {
+      const index = seasons.indexOf(season);
+      season = seasons[(index + 1) % seasons.length];
+      if (index === seasons.length - 1) year++;
+    } while (state.quarters.some(quarter => quarter.season === season && quarter.year === year));
+    return { season, year };
+  }
+
+  function openQuarterDialog(isEditing) {
+    editing = isEditing;
+    const { season, year } = editing ? selected() : nextQuarter();
+    byId("dialog-title").textContent = editing ? "Edit quarter" : "Add quarter";
+    byId("remove-quarter").hidden = !editing || state.quarters.length < 2;
+    byId("dialog-error").hidden = true;
+    seasonInput.value = season;
+    yearInput.value = year;
+    dialog.showModal();
+    seasonInput.focus();
+  }
+
+  byId("add-course").addEventListener("click", () => {
+    selected().courses.push(newCourse());
+    renderCourses();
+    saveState();
+    rows.lastElementChild.querySelector("input").focus();
+  });
+  byId("add-quarter").addEventListener("click", () => openQuarterDialog(false));
+  byId("edit-quarter").addEventListener("click", () => openQuarterDialog(true));
+  byId("cancel-quarter").addEventListener("click", () => dialog.close());
+
+  byId("quarter-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const season = seasonInput.value;
+    const year = Number(yearInput.value);
+    const duplicate = state.quarters.some((quarter, index) =>
+      quarter.season === season && quarter.year === year && (!editing || index !== state.active)
+    );
+    if (duplicate) {
+      byId("dialog-error").textContent = season + " " + year + " is already in the calculator.";
+      byId("dialog-error").hidden = false;
+      return;
+    }
+    const quarter = editing ? selected() : newQuarter(season, year);
+    Object.assign(quarter, { season, year });
+    if (!editing) state.quarters.push(quarter);
+    state.quarters.sort((a, b) => a.year - b.year || seasons.indexOf(a.season) - seasons.indexOf(b.season));
+    state.active = state.quarters.indexOf(quarter);
+    dialog.close();
+    render();
+    saveState();
+    quarterList.children[state.active].firstElementChild.focus();
+  });
+
+  byId("remove-quarter").addEventListener("click", () => {
+    if (selected().courses.some(course => course.name || course.credits || course.grade) &&
+        !confirm("Delete " + quarterName(selected()) + " and all its course entries?")) return;
+    state.quarters.splice(state.active, 1);
+    state.active = Math.min(state.active, state.quarters.length - 1);
+    dialog.close();
+    render();
+    saveState();
+    quarterList.children[state.active].firstElementChild.focus();
+  });
+
+  render();
+</script>
+</body>
+</html>
