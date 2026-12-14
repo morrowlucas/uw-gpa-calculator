@@ -60,14 +60,17 @@
   .quarter-head p, .hint, footer { color: var(--muted); font-size: .84rem; }
   .quarter-head p { margin-top: 4px; }
   .course-list { margin-top: 21px; }
-  .course-grid { display: grid; grid-template-columns: minmax(0, 1fr) 90px 90px 78px 35px; gap: 11px; align-items: center; }
+  .course-grid { display: grid; grid-template-columns: minmax(0, 1fr) 90px 112px 78px 35px; gap: 11px; align-items: center; }
   .column-head { color: var(--muted); font-size: .76rem; font-weight: 680; padding: 0 0 7px; }
   .course-row { border-top: 1px solid var(--line); padding: 10px 0; }
   .field { min-width: 0; }
   .field > label { display: none; }
-  .field input, dialog input, dialog select { width: 100%; min-width: 0; height: 42px; border: 1px solid #dcd5e4; background: #fdfcfe; padding: 8px 10px; border-radius: 8px; color: #261d32; }
-  .field input { font-size: .88rem; }
+  .field input, .field select, dialog input, dialog select { width: 100%; min-width: 0; height: 42px; border: 1px solid #dcd5e4; background: #fdfcfe; padding: 8px 10px; border-radius: 8px; color: #261d32; }
+  .field input, .field select { font-size: .88rem; }
   .field input::placeholder { color: #777080; opacity: 1; }
+  .field select { text-overflow: ellipsis; padding-inline: 7px 2px; }
+  .grading-mode { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; width: fit-content; min-height: 24px; font-size: .78rem; color: var(--muted); cursor: pointer; }
+  .grading-mode input { margin: 0; width: 15px; height: 15px; accent-color: var(--purple); cursor: pointer; }
   .course-picker { position: relative; }
   .course-picker input { padding-right: 44px; }
   .course-toggle { position: absolute; inset: 1px 1px 1px auto; width: 40px; display: grid; place-items: center; border: 0; border-radius: 0 7px 7px 0; color: var(--purple); background: transparent; }
@@ -108,7 +111,7 @@
   @media (max-width: 840px) {
     .workspace { grid-template-columns: 185px minmax(0, 1fr); gap: 14px; }
     .quarter-panel { padding-inline: 16px; }
-    .course-grid { grid-template-columns: minmax(0, 1fr) 66px 67px 60px 30px; gap: 8px; }
+    .course-grid { grid-template-columns: minmax(0, 1fr) 66px 83px 60px 30px; gap: 8px; }
   }
   @media (max-width: 675px) {
     .wrap { width: calc(100% - 32px); }
@@ -121,7 +124,7 @@
     .quarter-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
     .quarter-tab { min-height: 40px; gap: 9px; }
     .add-quarter { width: auto; }
-    .field input { font-size: 1rem; }
+    .field input, .field select { font-size: 1rem; }
   }
   @media (max-width: 440px) {
     .column-head { display: none; }
@@ -173,7 +176,7 @@
         <div id="rows"></div>
         <div class="course-actions">
           <button class="btn primary" id="add-course" type="button">+ Add course</button>
-          <p class="hint">Use any positive credit value. Only rows with credits and a numeric grade count.</p>
+          <p class="hint" id="grading-help">Non-GPA grades and their credits are saved for your records and excluded from GPA.</p>
         </div>
       </div>
       <div class="quarter-summary">
@@ -210,9 +213,25 @@
       </div>
     </div>
     <div class="field"><label>Credits</label><input data-field="credits" type="text" inputmode="decimal" placeholder="5"></div>
-    <div class="field"><label>Grade</label><input data-field="grade" type="text" inputmode="decimal" placeholder="3.7"></div>
+    <div class="field">
+      <label>Grade</label>
+      <input data-field="grade" type="text" inputmode="decimal" placeholder="3.7">
+      <select data-field="recordGrade" hidden>
+        <option value="">Select</option>
+        <option value="CR">CR · Credit awarded</option>
+        <option value="NC">NC · No credit</option>
+        <option value="S">S · Satisfactory</option>
+        <option value="NS">NS · Not satisfactory</option>
+        <option value="I">I · Incomplete</option>
+        <option value="N">N · Satisfactory with no grade</option>
+        <option value="X">X · No grade submitted</option>
+        <option value="RD">RD · Registrar drop</option>
+        <option value="W">W · Withdrawal</option>
+      </select>
+    </div>
     <div class="points"><span class="points-label">Grade points</span><output>—</output></div>
     <button class="remove" type="button">×</button>
+    <label class="grading-mode"><input data-field="nonGpa" type="checkbox" aria-describedby="grading-help"> Non-GPA grade</label>
     <p class="catalog-note" hidden></p>
     <span class="row-message" hidden></span>
   </div>
@@ -332,12 +351,12 @@
     const credits = Number(creditsText);
     const grade = Number(gradeText);
     const tenths = Math.round(grade * 10);
-    const validCredits = decimal.test(creditsText) && Number.isFinite(credits) && credits > 0;
+    const validCredits = decimal.test(creditsText) && Number.isFinite(credits) && (course.nonGpa ? credits >= 0 : credits > 0);
     const validGrade = decimal.test(gradeText) && (tenths === 0 || (tenths >= 7 && tenths <= 40)) && grade === tenths / 10;
     return {
-      valid: validCredits && validGrade,
+      valid: !course.nonGpa && validCredits && validGrade,
       creditError: Boolean(creditsText) && !validCredits,
-      gradeError: Boolean(gradeText) && !validGrade,
+      gradeError: !course.nonGpa && Boolean(gradeText) && !validGrade,
       credits,
       points: credits * tenths / 10
     };
@@ -422,7 +441,8 @@
       saveState();
       updateCourseRow(row, course);
       updateTotals();
-      (course.credits ? row.querySelector('[data-field="grade"]') : creditsInput).focus();
+      const gradeField = course.nonGpa ? "recordGrade" : "grade";
+      (course.credits ? row.querySelector('[data-field="' + gradeField + '"]') : creditsInput).focus();
     }
 
     function openMenu() {
@@ -503,11 +523,16 @@
   function updateCourseRow(row, course) {
     const value = courseValues(course);
     const messages = [];
-    if (value.creditError) messages.push("Enter credits greater than zero.");
+    if (value.creditError) messages.push(course.nonGpa ? "Enter zero or a positive credit value." : "Enter credits greater than zero.");
     if (value.gradeError) messages.push("Enter 0.0 or a grade from 0.7 to 4.0 in 0.1 steps.");
-    row.querySelector("output").textContent = value.valid ? numberFormat.format(value.points) : "—";
+    const numericGrade = row.querySelector('[data-field="grade"]');
+    const recordGrade = row.querySelector('[data-field="recordGrade"]');
+    numericGrade.hidden = Boolean(course.nonGpa);
+    recordGrade.hidden = !course.nonGpa;
+    numericGrade.closest(".field").querySelector("label").htmlFor = course.nonGpa ? recordGrade.id : numericGrade.id;
+    row.querySelector("output").textContent = course.nonGpa ? "Excluded" : (value.valid ? numberFormat.format(value.points) : "—");
     row.querySelector('[data-field="credits"]').setAttribute("aria-invalid", value.creditError);
-    row.querySelector('[data-field="grade"]').setAttribute("aria-invalid", value.gradeError);
+    numericGrade.setAttribute("aria-invalid", value.gradeError);
     const message = row.querySelector(".row-message");
     message.textContent = messages.join(" ");
     message.hidden = !messages.length;
@@ -535,7 +560,7 @@
         (nextRow?.querySelector(".remove") ?? byId("add-course")).focus();
       });
 
-      row.querySelectorAll("input").forEach(input => {
+      row.querySelectorAll("input:not([type=checkbox])").forEach(input => {
         const field = input.dataset.field;
         input.id = "course-" + index + "-" + field;
         const label = input.closest(".field").querySelector("label");
@@ -554,13 +579,32 @@
         });
         if (field === "grade") {
           input.addEventListener("blur", () => {
-            if (course.grade.trim() && !courseValues(course).gradeError) {
+            if (!course.nonGpa && course.grade.trim() && !courseValues(course).gradeError) {
               course.grade = Number(course.grade).toFixed(1);
               input.value = course.grade;
               saveState();
             }
           });
         }
+      });
+      const nonGpa = row.querySelector('[data-field="nonGpa"]');
+      const recordGrade = row.querySelector('[data-field="recordGrade"]');
+      nonGpa.setAttribute("aria-label", "Non-GPA grade for course " + (index + 1));
+      recordGrade.id = "course-" + index + "-record-grade";
+      nonGpa.setAttribute("aria-controls", recordGrade.id);
+      nonGpa.checked = Boolean(course.nonGpa);
+      nonGpa.addEventListener("change", () => {
+        course.nonGpa = nonGpa.checked;
+        saveState();
+        updateCourseRow(row, course);
+        updateTotals();
+        if (course.nonGpa) recordGrade.focus();
+      });
+      recordGrade.setAttribute("aria-label", "Record grade for course " + (index + 1));
+      recordGrade.value = course.recordGrade ?? "";
+      recordGrade.addEventListener("change", () => {
+        course.recordGrade = recordGrade.value;
+        saveState();
       });
       connectCoursePicker(row, course, index);
       rows.append(row);
@@ -653,7 +697,7 @@
   });
 
   byId("remove-quarter").addEventListener("click", () => {
-    if (selected().courses.some(course => course.name || course.credits || course.grade) &&
+    if (selected().courses.some(course => course.name || course.credits || course.grade || course.nonGpa || course.recordGrade) &&
         !confirm("Delete " + quarterName(selected()) + " and all its course entries?")) return;
     state.quarters.splice(state.active, 1);
     state.active = Math.min(state.active, state.quarters.length - 1);
